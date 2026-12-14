@@ -4,7 +4,7 @@ Eine kleine Web-App für eine Abteilung: Wer ist da, wer hat frei, und wer über
 
 ## Demo
 
-Die Demo auf GitHub Pages läuft komplett im Browser und zeigt erfundene Namen. Es wird nichts gespeichert und nichts verschickt; nach dem Neuladen der Seite ist der Ausgangsstand zurück. Der erste Start dauert ein paar Sekunden, weil der Browser Python nachlädt (Pyodide, etwa 10 MB).
+Die Demo auf GitHub Pages läuft komplett im Browser und zeigt erfundene Namen. Es wird nichts gespeichert und nichts verschickt; nach dem Neuladen der Seite ist der Ausgangsstand zurück. Der erste Start dauert ein paar Sekunden, weil der Browser Python nachlädt (Pyodide, rund 6 MB).
 
 ## Selbst betreiben
 
