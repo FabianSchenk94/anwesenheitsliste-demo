@@ -1,6 +1,6 @@
 # Anwesenheitsliste mit SNOW-Diensten
 
-Eine kleine Web-App für eine Abteilung: Wer ist da, wer hat frei, und wer übernimmt an welchem Tag den SNOW-Dienst (ServiceNow, 8:00 bis 16:30 Uhr). Die Dienste werden nach einer festen Regel fair verteilt: Den nächsten Dienst bekommt, wer gemessen an der eigenen Arbeitszeit bisher am wenigsten gemacht hat.
+Eine kleine Web-App für eine Abteilung: Wer ist da, wer hat frei, und wer übernimmt an welchem Tag den SNOW-Dienst (ServiceNow, 8:00 bis 16:30 Uhr). Die Dienste werden nach einer festen Regel fair verteilt: Den nächsten Dienst bekommt, wer gemessen an der eigenen Arbeitszeit bisher am wenigsten gemacht hat. Eingeteilt ist immer bis zum Ende des nächsten Jahres. Die ganze Regel steht in [LOGIK.md](LOGIK.md).
 
 ## Demo
 
@@ -24,5 +24,6 @@ Danach ist die Liste unter `http://localhost:8792` erreichbar, für Kollegen im 
 | --- | --- |
 | `dienstplan.py` | Server, Datenbank und die Regeln der Zuteilung |
 | `index.html` | die Oberfläche |
+| `LOGIK.md` | die Regeln der Zuteilung in Worten |
 | `demo.py` | Beispieldaten für die Demo im Browser |
 | `schrift.woff2` | Schrift Plus Jakarta Sans (SIL Open Font License) |

@@ -27,7 +27,8 @@ from urllib.parse import parse_qs, urlparse
 PORT = 8792
 ORDNER = Path(__file__).parent
 TICKET_STUNDEN = 8
-VORLAUF_TAGE = 28  # so weit im Voraus wird der SNOW-Dienst fest zugeteilt
+# Die nächsten 4 Wochen stehen fest: Nur dafür gehen Kalender-Mails raus, und sie bleiben, wenn sich die Besetzung ändert.
+FEST_TAGE = 28
 STATUS = {"dienst", "abwesend", "urlaub", "krank", "frei", "wunschfrei", "termin",
           "schulung", "ganztagstermin", "gleitzeit"}  # alles außer "dienst" sperrt den SNOW-Dienst
 # shortcut: nur bundesweite Feiertage; regionale hier als "MM-TT" ergänzen, z. B. ("01-06", "11-01")
@@ -100,6 +101,12 @@ def arbeitstag(d: date) -> bool:
     return d.weekday() < 5 and d not in feiertage(d.year)
 
 
+def plan_tage(heute: date) -> int:
+    """So viele Tage ab heute sind eingeteilt: immer bis zum Ende des nächsten Kalenderjahres.
+    Die Jahresansicht ist damit für das laufende und das nächste Jahr nie halb leer."""
+    return (date(heute.year + 1, 12, 31) - heute).days + 1
+
+
 def gewicht(stunden: float) -> float:
     """Fairer Anteil am SNOW-Dienst: alle gleich viele Stunden, nur wer weniger als einen
     vollen Dienst am Tag arbeitet, entsprechend weniger. Feste freie Tage ändern nichts."""
@@ -119,7 +126,7 @@ def verfuegbar(m: sqlite3.Row, d: date, status: str | None) -> bool:
 
 
 def planen(db: sqlite3.Connection, heute: date | None = None) -> None:
-    """Füllt jeden Arbeitstag im Vorlauf auf 8 h. Bestehende Zuteilungen bleiben,
+    """Füllt jeden Arbeitstag bis zum Planende auf 8 h. Bestehende Zuteilungen bleiben,
     außer der Eingeteilte ist nicht mehr verfügbar. Es bekommt immer der den Dienst,
     der gemessen an seiner Arbeitszeit bisher am wenigsten gemacht hat."""
     heute = heute or date.today()
@@ -133,7 +140,7 @@ def planen(db: sqlite3.Connection, heute: date | None = None) -> None:
             konto[t["ma_id"]] += t["stunden"]
         letzter[t["ma_id"]] = t["datum"]
 
-    for n in range(VORLAUF_TAGE):
+    for n in range(plan_tage(heute)):
         d = heute + timedelta(n)
         if not arbeitstag(d):
             continue
@@ -180,7 +187,17 @@ def konto(db: sqlite3.Connection, bis: str = "9999") -> list[dict]:
     return [{**k, "saldo": round(k["h"] - gesamt * k["gew"] / summe_gew, 1)} for k in s]
 
 
-def speichere_ma(db: sqlite3.Connection, e: dict) -> None:
+def neu_verteilen(db: sqlite3.Connection, heute: date) -> None:
+    """Gibt alle Dienste nach den festen 4 Wochen frei, damit `planen` sie neu verteilt.
+    Abgesprochene Tage (Wunschtag, Tausch, Abgabe, Vertretung) bleiben, wie sie sind."""
+    abgesprochen = {d for v in db.execute("SELECT datum, vorher FROM verschiebung").fetchall()
+                    for d in (v["datum"], *json.loads(v["vorher"] or "{}"))}
+    spaeter = {r[0] for r in db.execute("SELECT DISTINCT datum FROM ticket WHERE datum>=?",
+                                        ((heute + timedelta(FEST_TAGE)).isoformat(),))}
+    db.executemany("DELETE FROM ticket WHERE datum=?", [(d,) for d in spaeter - abgesprochen])
+
+
+def speichere_ma(db: sqlite3.Connection, e: dict, heute: date | None = None) -> None:
     name, vorname = str(e.get("name", "")).strip()[:80], str(e.get("vorname", "")).strip()[:80]
     stunden = float(e.get("stunden", 8))
     frei = "".join(sorted(set(str(e.get("frei_tage", "")))))
@@ -198,6 +215,9 @@ def speichere_ma(db: sqlite3.Connection, e: dict) -> None:
     if not re.fullmatch(r"[0-9 +()/-]{0,40}", handy):
         raise ValueError("Handynummer ungültig: erlaubt sind Ziffern, Leerzeichen und + ( ) / -")
     start = alt["start_h"] if alt else 0
+    if (stunden if ticket and aktiv else 0) != (alt["stunden"] if alt and alt["ticket"] and alt["aktiv"] else 0):
+        # Kommt jemand dazu, geht jemand oder ändert sich die Arbeitszeit; sonst bekäme ein neuer Kollege bis zum Planende keinen Dienst.
+        neu_verteilen(db, heute or date.today())
     if ticket and not (alt and alt["ticket"]):
         # Wer neu in den SNOW-Dienst kommt, startet auf dem Durchschnitt, statt alles nachzuholen.
         andere = [k for k in stand(db) if not alt or k["id"] != alt["id"]]
@@ -217,13 +237,14 @@ def speichere_ma(db: sqlite3.Connection, e: dict) -> None:
     db.commit()
 
 
-def zuruecksetzen(db: sqlite3.Connection, e: dict) -> None:
+def zuruecksetzen(db: sqlite3.Connection, e: dict, heute: date | None = None) -> None:
     """Nullt SNOW-Konto und Verschiebungsliste: gezählt wird erst wieder ab dem Tag `ab`.
-    Dienste und alte Verschiebungen bleiben in der Datenbank, sie zählen nur nicht mehr."""
+    Die Dienste der festen 4 Wochen bleiben, alles danach wird nach der neuen Zählung verteilt."""
     ab = date.fromisoformat(str(e["ab"])).isoformat()
     letzte = db.execute("SELECT COALESCE(MAX(id), 0) FROM verschiebung").fetchone()[0]
     db.executemany("INSERT OR REPLACE INTO einstellung VALUES (?,?)", [("stichtag", ab), ("versch_ab", str(letzte))])
     db.execute("UPDATE mitarbeiter SET start_h=0")  # das Startguthaben neuer Kollegen galt für die alte Zählung
+    neu_verteilen(db, heute or date.today())
     db.commit()
 
 
@@ -422,8 +443,9 @@ def eintragen(db: sqlite3.Connection, e: dict, heute: date | None = None) -> lis
 
 def offen(db: sqlite3.Connection, heute: date) -> list[tuple]:
     """Was den Kollegen mit hinterlegter E-Mail-Adresse noch nicht gemeldet ist, ab heute:
-    (Mitarbeiter, Datum, Stunden oder None für eine Absage, Uhrzeiten, Folgenummer des Kalendereintrags)."""
-    ab = heute.isoformat()
+    (Mitarbeiter, Datum, Stunden oder None für eine Absage, Uhrzeiten, Folgenummer des Kalendereintrags).
+    Neue Termine gibt es nur für die festen 4 Wochen; was später liegt, kann sich noch verschieben."""
+    ab, fest_bis = heute.isoformat(), (heute + timedelta(FEST_TAGE)).isoformat()
     ma = {m["id"]: m for m in db.execute("SELECT * FROM mitarbeiter WHERE email<>''")}
     soll = {(t["ma_id"], t["datum"]): (t["stunden"], t["zeiten"])
             for t in db.execute("SELECT * FROM ticket WHERE datum>=?", (ab,))}
@@ -431,7 +453,7 @@ def offen(db: sqlite3.Connection, heute: date) -> list[tuple]:
     weg = [(ma[i], d, None, None, g["seq"] + 1) for (i, d), g in ist.items()
            if i in ma and g["stunden"] and (i, d) not in soll]
     neu = [(ma[i], d, h, z, ist[i, d]["seq"] + 1 if (i, d) in ist else 0) for (i, d), (h, z) in sorted(soll.items())
-           if i in ma and ((i, d) not in ist or (ist[i, d]["stunden"], ist[i, d]["zeiten"]) != (h, z))]
+           if i in ma and d < fest_bis and ((i, d) not in ist or (ist[i, d]["stunden"], ist[i, d]["zeiten"]) != (h, z))]
     return weg + neu
 
 
@@ -526,7 +548,7 @@ def zustand(db: sqlite3.Connection, von: date, bis: date) -> dict:
     return {
         "heute": heute.isoformat(),
         "vorschau_bis": vorschau_bis,
-        "vorlauf": VORLAUF_TAGE,
+        "vorlauf": plan_tage(heute),
         "mail": bool(SMTP and ABSENDER),
         "mitarbeiter": [dict(m) for m in db.execute("SELECT * FROM mitarbeiter WHERE aktiv AND ticket ORDER BY id")],
         "eintraege": [list(r) for r in db.execute(
@@ -565,6 +587,7 @@ def aendern(db: sqlite3.Connection, pfad: str, e: object) -> tuple[int, dict]:
                     zuruecknehmen(db, e)
                 elif pfad == "/api/reset":
                     zuruecksetzen(db, e)
+                    planen(db)
                 elif pfad == "/api/mitarbeiter":
                     speichere_ma(db, e)
                     planen(db)
@@ -624,12 +647,15 @@ class Handler(BaseHTTPRequestHandler):
 def selbsttest() -> None:
     db = oeffne(":memory:")
     mo = date(2027, 1, 4)  # Montag, in den 4 Wochen danach liegt kein Feiertag
+    fest_bis = (mo + timedelta(FEST_TAGE)).isoformat()
     for name, h, frei in (("A", 8, ""), ("B", 8, ""), ("C", 6, ""), ("D", 8, "4")):
         speichere_ma(db, {"name": name, "stunden": h, "ticket": True, "frei_tage": frei})
     speichere_ma(db, {"name": "KeinTicket"})
     planen(db, mo)
     tage = db.execute("SELECT datum, SUM(stunden) s FROM ticket GROUP BY datum").fetchall()
-    assert len(tage) == 20 and all(t["s"] == 8 for t in tage), "jeder Arbeitstag braucht genau 8 h"
+    soll = [(mo + timedelta(n)).isoformat() for n in range(plan_tage(mo)) if arbeitstag(mo + timedelta(n))]
+    assert [t["datum"] for t in tage] == soll and soll[-1] == "2028-12-29" and all(t["s"] == 8 for t in tage), \
+        "jeder Arbeitstag bis zum Ende des nächsten Jahres braucht genau 8 h"
     assert max(abs(k["saldo"]) for k in konto(db)) <= 8, "niemand weicht mehr als einen Dienst vom fairen Anteil ab"
     assert not db.execute("SELECT 1 FROM ticket WHERE ma_id=4 AND strftime('%w', datum)='5'").fetchone(), \
         "fester freier Freitag bleibt frei"
@@ -669,7 +695,7 @@ def selbsttest() -> None:
 
     # Wunschtag: C (6 h) wünscht sich einen Tag von A, der Rest wird aufgefüllt; Zurücknehmen stellt den Plan wieder her
     alles = lambda: [tuple(r) for r in db.execute("SELECT * FROM ticket ORDER BY datum, ma_id")]  # noqa: E731
-    z = db.execute("SELECT datum FROM ticket WHERE ma_id=1 AND stunden=8 ORDER BY datum DESC").fetchone()[0]
+    z = db.execute("SELECT datum FROM ticket WHERE ma_id=1 AND stunden=8 AND datum<? ORDER BY datum DESC", (fest_bis,)).fetchone()[0]
     plan, meldungen = alles(), db.execute("SELECT COUNT(*) FROM verschiebung").fetchone()[0]
     wuenschen(db, {"ma_id": 3, "datum": z}, mo)
     dienst = dict(db.execute("SELECT ma_id, stunden FROM ticket WHERE datum=?", (z,)).fetchall())
@@ -719,6 +745,7 @@ def selbsttest() -> None:
     speichere_ma(db, {"id": 1, "name": "A", "ticket": True, "email": "a@firma.example", "handy": "+49 170 1234567"})
     auftraege = offen(db, mo)
     assert auftraege and all(a[0]["id"] == 1 and a[2] and a[4] == 0 for a in auftraege), "nur A hat eine Adresse"
+    assert max(a[1] for a in auftraege) < fest_bis, "Kalendereinträge gibt es nur für die festen 4 Wochen"
     assert "METHOD:REQUEST" in termin(*auftraege[0]).get_body(("calendar",)).get_content()
     for a in auftraege:
         quittieren(db, *a)
@@ -753,14 +780,26 @@ def selbsttest() -> None:
     zuruecknehmen(db, {"id": 1}, mo)
     assert t["ma_id"] in wer(t["datum"]), "nach dem Zurücknehmen hat der Erste seinen Dienst wieder"
 
+    # Neuer Kollege: die festen 4 Wochen und Abgesprochenes bleiben, danach wird neu verteilt und er ist gleich dabei
+    spaet = db.execute("SELECT datum FROM ticket WHERE ma_id=1 AND stunden=8 AND datum>'2028' ORDER BY datum").fetchone()[0]
+    wuenschen(db, {"ma_id": 2, "datum": spaet}, date(2028, 1, 3))
+    fest = [r for r in alles() if r[0] < fest_bis]
+    speichere_ma(db, {"name": "E", "ticket": True}, mo)
+    planen(db, mo)
+    eigene = [r[0] for r in alles() if r[1] == 6]
+    assert [r for r in alles() if r[0] < fest_bis] == fest and wer(spaet) == {2}, "Festes und Abgesprochenes bleibt"
+    assert eigene and eigene[0] < "2027-03" and len(eigene) >= len(soll) // 5 - 5, "der Neue macht ab der 5. Woche voll mit"
+    assert sorted({r[0] for r in alles()} | {t["datum"]}) == soll and max(abs(k["saldo"]) for k in konto(db)) <= 8, \
+        "auch danach ist jeder Tag besetzt und es bleibt fair"
+
     # Zurücksetzen: Konto und Verschiebungsliste auf null, die Dienste selbst bleiben
-    dienste = db.execute("SELECT COUNT(*) FROM ticket").fetchone()[0]
-    zuruecksetzen(db, {"ab": "2027-01-18"})
+    zuruecksetzen(db, {"ab": "2027-01-18"}, mo)
     assert all(k["h"] == 0 for k in konto(db, "2027-01-17")), "vor dem Stichtag zählt nichts mehr"
     assert sum(k["h"] for k in konto(db, "2027-01-18")) == 8, "ab dem Stichtag wird wieder gezählt"
-    assert db.execute("SELECT COUNT(*) FROM ticket").fetchone()[0] == dienste, "Zurücksetzen löscht keine Dienste"
-    planen(db, date(2027, 2, 1))
-    assert max(abs(k["saldo"]) for k in konto(db)) <= 8, "auch nach dem Zurücksetzen bleibt es fair"
+    assert [r for r in alles() if r[0] < fest_bis] == fest and wer(spaet) == {2}, "Zurücksetzen lässt Festes und Abgesprochenes stehen"
+    planen(db, mo)
+    assert sorted({r[0] for r in alles()} | {t["datum"]}) == soll and max(abs(k["saldo"]) for k in konto(db)) <= 8, \
+        "auch nach dem Zurücksetzen ist jeder Tag besetzt und es bleibt fair"
     assert zustand(db, mo, mo)["verschiebungen"] == [], "die Verschiebungsliste ist leer"
     assert all(k["in14"] >= k["stunden"] for k in zustand(db, mo, mo)["konto"]), "die Vorschau liegt nie unter dem Geleisteten"
     assert [aendern(db, p, e)[0] for p, e in (("/api/x", {}), ("/api/tausch", []), ("/api/tausch", {}))] == [404, 400, 400], \

@@ -219,8 +219,8 @@ dialog menu { display: flex; justify-content: flex-end; gap: .5rem; margin: 1.5r
         <li><b>Ein Dienst pro Arbeitstag.</b> Montag bis Freitag von 8:00 bis 16:30 Uhr, das sind 8 Stunden. Wochenenden und Feiertage bleiben frei.</li>
         <li><b>Wer ist dran?</b> Den Dienst bekommt, wer gemessen an seinem Anteil bisher die wenigsten SNOW-Stunden hat. Schon geplante Dienste zählen dabei mit. Bei Gleichstand ist dran, wessen letzter Dienst am längsten zurückliegt.</li>
         <li><b>Nur wer im Haus ist.</b> Wer an dem Tag Urlaub, eine Schulung, einen festen freien Tag oder einen anderen Eintrag außer „Dienst“ hat, wird übersprungen und ist am nächsten möglichen Tag wieder vorn.</li>
-        <li><b>Vier Wochen im Voraus.</b> Die Dienste stehen immer für die nächsten vier Wochen fest. Ein zugeteilter Tag bleibt, außer jemand fällt aus, tauscht oder wünscht sich den Tag.</li>
-        <li><b>Fällt jemand aus,</b> übernimmt der abgesprochene Kollege oder der Nächste in der Reihe. Die Stunden zählen bei dem, der den Dienst wirklich macht. Wer ausgefallen ist, hat dadurch weniger Stunden und kommt entsprechend früher wieder dran.</li>
+        <li><b>Das ganze Jahr im Voraus.</b> Die Dienste sind immer bis zum Ende des nächsten Jahres eingeteilt. Ein zugeteilter Tag bleibt, außer jemand fällt aus, tauscht oder wünscht sich den Tag. Kommt ein Kollege dazu, geht einer oder ändert sich eine Arbeitszeit, bleiben die nächsten vier Wochen, wie sie sind. Alles danach wird neu verteilt, nur abgesprochene Tage bleiben.</li>
+        <li><b>Fällt jemand aus,</b> übernimmt der abgesprochene Kollege oder der Nächste in der Reihe. Die Stunden zählen bei dem, der den Dienst wirklich macht. Wer ausgefallen ist, hat dadurch weniger Stunden und steht vorn, sobald wieder ein Dienst frei wird oder neue Tage eingeteilt werden.</li>
         <li><b>Tausch und Wunschtag.</b> Dienste lassen sich unter Kollegen tauschen. Kommt am Diensttag ein Termin dazwischen, kann ein Kollege auch nur eine bestimmte Zeit übernehmen, zum Beispiel 12:15 bis 15:30 Uhr. Die Uhrzeiten stehen dann bei beiden in der Liste, die Stunden zählen bei dem, der sie macht. Wer an einem bestimmten Tag Dienst machen möchte, trägt über der Tabelle einen Wunschtag ein. Er zählt wie jeder andere Dienst, dafür gibt es später einen zugeteilten Tag weniger.</li>
         <li><b>Weniger als 8 Stunden am Tag.</b> Wer zum Beispiel 6 Stunden arbeitet, macht an seinem Diensttag 6 Stunden SNOW-Dienst. Die restlichen 2 Stunden übernimmt der Nächste in der Reihe und bekommt sie gutgeschrieben.</li>
       </ul>
@@ -567,7 +567,7 @@ function bearbeiten(m) {
   form.dataset.id = m ? m.id : "";
   $("dlgT").textContent = m ? "Mitarbeiter bearbeiten" : "Neuer Mitarbeiter";
   $("wegL").hidden = !m;
-  $("mailInfo").textContent = Z.mail ? "An diese Adresse geht bei jedem neuen, geänderten oder entfallenen SNOW-Dienst eine E-Mail mit Kalendereintrag."
+  $("mailInfo").textContent = Z.mail ? "An diese Adresse geht bei jedem neuen, geänderten oder entfallenen SNOW-Dienst der nächsten vier Wochen eine E-Mail mit Kalendereintrag."
     : "Der E-Mail-Versand ist noch nicht eingerichtet. Die Adresse wird gespeichert, verschickt wird noch nichts.";
   const f = form.elements;
   if (m) {
@@ -583,7 +583,7 @@ $("reset").elements.ab.value = plus(heute(), (8 - new Date(heute()).getUTCDay())
 $("reset").onsubmit = async e => {
   e.preventDefault();
   const ab = e.target.elements.ab.value;
-  if (!confirm(`SNOW-Konto und verschobene Dienste auf null setzen? Gezählt wird dann ab dem ${de(ab)}. Die eingeteilten Dienste bleiben, wie sie sind.`)) return;
+  if (!confirm(`SNOW-Konto und verschobene Dienste auf null setzen? Gezählt wird dann ab dem ${de(ab)}. Die Dienste der nächsten vier Wochen bleiben, wie sie sind, alles danach wird neu verteilt.`)) return;
   if ((await senden("/api/reset", { ab })).ok) laden();
 };
 
