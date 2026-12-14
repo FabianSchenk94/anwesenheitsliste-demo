@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anwesenheitsliste</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="logo.png">
+<style>
+/* Farben und Formen nach dem CI von f-i-solutions-plus.de */
+@font-face { font-family: "Plus Jakarta Sans"; src: url("schrift.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --blau: #000046; --rot: #ee0000; --text: #666690; --weiss: #fff;
+  --g100: #fafafb; --g200: #f2f2f6; --g300: #e0e0e9; --g400: #b3b3c8;
+  --cyan: rgb(0, 185, 255); --magenta: #dc00a5; --gelb: #ffc800;
+  --schatten: 0 1px 2px rgba(0, 0, 70, .06), 0 10px 30px rgba(0, 0, 70, .08);  /* Schatten im Blau des CI statt Schwarz */
+  --weich: .18s cubic-bezier(.2, .7, .2, 1);
+  --rand: max(1.5rem, calc((100vw - 1500px) / 2 + 1.5rem));
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 15px/1.45 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--text); background: var(--g200); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 3px solid var(--blau); outline-offset: 2px; }
+header :focus-visible, #leiste :focus-visible { outline-color: var(--cyan); }
+h1, h2 { color: var(--blau); margin: 0; letter-spacing: -.02em; }
+h2 { font-size: 1.1rem; margin-bottom: .8rem; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.5rem; padding: 1.1rem var(--rand); background: var(--blau); }
+header h1 { color: var(--weiss); font-size: 1.45rem; margin-right: auto; }
+#logo { width: 2.5rem; height: 2.5rem; margin-right: -.7rem; }
+header h1 span { margin-left: .3rem; color: var(--g400); font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+#zeitraum { color: var(--weiss); font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+nav { display: flex; gap: .4rem; align-items: center; }
+
+button, select, input { font: inherit; color: var(--blau); }
+button, select { padding: .55rem 1.2rem; border: 1.5px solid var(--blau); border-radius: 41px; background: var(--weiss); font-weight: 600; cursor: pointer;
+  transition: background-color var(--weich), color var(--weich), border-color var(--weich), transform var(--weich); }
+button:hover { border-color: var(--rot); color: var(--rot); }
+button:active { transform: scale(.97); }
+button.prim { background: var(--rot); border-color: var(--rot); color: var(--weiss); }
+button.prim:hover { background: var(--blau); border-color: var(--blau); color: var(--weiss); }
+header button, header select { border-color: rgba(255, 255, 255, .3); background-color: rgba(255, 255, 255, .08); color: var(--weiss); }
+header button:hover, header select:hover { border-color: var(--weiss); background-color: rgba(255, 255, 255, .2); color: var(--weiss); }
+#zurueck, #vor { width: 2.6rem; padding-inline: 0; font-size: 1.2rem; line-height: 1.1; }
+header select { appearance: none; padding-right: 2.4rem; background-repeat: no-repeat; background-position: right 1rem center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); }
+header select option { color: var(--blau); background: var(--weiss); }
+
+main { max-width: 1500px; margin: 0 auto; padding: 1.4rem 1.5rem 10rem; }
+.hinweis { max-width: 80ch; margin: 0 0 1rem; }
+#demo { margin: 0 0 1rem; padding: .7rem 1.1rem; border-radius: 14px; background: #fff; color: var(--blau); font-weight: 600; }
+.zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-bottom: .9rem; }
+
+.wrap { overflow: auto; max-height: 85vh; background: var(--weiss); border-radius: 15px; box-shadow: var(--schatten); }
+#plan { border-collapse: separate; border-spacing: 0; min-width: 100%; font-variant-numeric: tabular-nums; }
+#plan th, #plan td { border-bottom: 1px solid var(--g200); padding: 3px; text-align: center; white-space: nowrap; }
+#plan thead th { position: sticky; top: 0; z-index: 2; padding: .55rem .1rem .5rem; background: var(--weiss); border-bottom-color: var(--g300); font-weight: 400; line-height: 1.2; }
+#plan thead th small { display: block; font-size: .78rem; }
+#plan thead th b { display: inline-block; margin-top: .15rem; padding: .12rem .4rem; border-radius: 41px; color: var(--blau); }
+#plan thead .heute b { background: var(--rot); color: var(--weiss); }
+#plan th.name { position: sticky; left: 0; z-index: 1; min-width: 16rem; padding: .3rem .9rem .3rem 1.1rem; background: var(--weiss); box-shadow: 1px 0 0 var(--g300); text-align: left; font-weight: 400; }
+#plan thead th.name { z-index: 3; vertical-align: bottom; color: var(--blau); font-weight: 600; }
+#plan tbody tr:hover th.name { background: var(--g200); }
+.n { display: flex; align-items: center; gap: .4rem; }
+.n button { border: 0; border-radius: 4px; padding: 0; background: none; }
+.n button:hover { text-decoration: underline; }
+.n small { margin-left: auto; padding-left: .6rem; font-size: .8rem; }
+#plan td.z { min-width: 3.4rem; height: 2.7rem; cursor: cell; user-select: none; }
+#plan td.z:focus-visible { outline-offset: -3px; }
+#plan td.leer { text-align: left; padding: 1.6rem 1.1rem; }
+#plan .mo { border-left: 1px solid var(--g300); }
+#plan .we { background: var(--g200); }
+#plan td.sel { background: rgba(0, 0, 70, .08); box-shadow: inset 0 0 0 2px var(--blau); }
+.warn { display: block; margin-top: .2rem; color: var(--rot); font-size: .75rem; font-weight: 600; }
+
+/* Status: immer Farbe plus Kürzel, nie Farbe allein. Helle und kräftige Töne desselben CI-Farbtons gehören zusammen. */
+.c { display: inline-block; min-width: 2rem; padding: .15rem .4rem; border-radius: 8px; color: var(--blau); font-size: .82rem; font-weight: 700; line-height: 1.35; text-align: center; }
+.f { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 2.1rem; }
+.f .c { flex: 1; align-self: stretch; display: grid; place-items: center; padding: 0 .3rem; border-radius: 9px; font-size: .9rem; }
+.c.fest { background: repeating-linear-gradient(135deg, var(--g300) 0 1.5px, var(--g100) 1.5px 7px); color: var(--text); font-weight: 400; }
+.s-dienst { background: #ccf1ff; }
+.c.s-abwesend { background: var(--blau); color: var(--weiss); }
+.s-urlaub { background: #ffe999; }
+.s-krank { background: #fbcccc; }
+.s-frei { background: var(--g300); }
+.s-wunschfrei { background: #f8cced; }
+.s-termin { background: var(--g400); }
+.s-schulung { background: var(--cyan); }
+.c.s-ganztagstermin { background: var(--magenta); color: var(--weiss); }
+.s-gleitzeit { background: var(--gelb); }
+.t { display: inline-block; padding: .05rem .5rem; border-radius: 41px; background: var(--rot); color: var(--weiss); font-size: .8rem; font-weight: 700; }
+.t.zt { padding: .2rem .5rem; border-radius: 10px; font-size: .75rem; line-height: 1.25; }  /* mit Uhrzeiten, eine Zeile je Zeitspanne */
+
+#legende { display: flex; flex-wrap: wrap; gap: .45rem 1.2rem; margin: 1rem 0 2rem; padding: 0; list-style: none; font-size: .87rem; }
+#legende li { display: flex; align-items: center; gap: .4rem; }
+
+.karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1.2rem; align-items: start; }
+.karten > div { background: var(--weiss); border-radius: 15px; box-shadow: var(--schatten); padding: 1.3rem 1.5rem 1.4rem; }
+#konto { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+#konto th, #konto td { padding: .45rem 0; border-bottom: 1px solid var(--g200); text-align: left; }
+#konto th { font-size: .8rem; font-weight: 600; }
+#konto td:first-child { color: var(--blau); font-weight: 600; }
+#konto :is(th, td):nth-child(n+2) { padding-left: 1rem; text-align: right; }
+#konto .minus { color: var(--rot); font-weight: 700; }
+.karten p { margin: .9rem 0 0; font-size: .85rem; }
+.karten b { color: var(--blau); }
+.karten + .karten { margin-top: 1.2rem; }
+.karten h3 { margin: 1.3rem 0 .8rem; color: var(--blau); font-size: .95rem; }
+.erkl { columns: 2 26rem; column-gap: 2.5rem; margin: 0; padding: 0; list-style: none; font-size: .9rem; }
+.erkl li { break-inside: avoid; padding-bottom: .7rem; }
+#reset { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--g200); font-size: .85rem; }
+#reset input { margin-left: .3rem; padding: .4rem .7rem; border: 1.5px solid var(--g300); border-radius: 15px; background: var(--g100); }
+#reset button { padding: .4rem 1rem; }
+#versch { margin: 0; padding: 0; list-style: none; }
+#versch li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .45rem 0; border-bottom: 1px solid var(--g200); }
+#versch button { flex: none; padding: .25rem .8rem; font-size: .8rem; }
+#mailInfo { margin-top: .4rem; font-size: .8rem; }
+#wTag { min-height: 1.4em; margin-top: .4rem; color: var(--blau); font-weight: 600; }
+#versch li:last-child, #konto tr:last-child td { border-bottom: 0; }
+#versch b { margin-right: .3rem; color: var(--blau); font-variant-numeric: tabular-nums; }
+
+#leiste { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem;
+  width: max-content; max-width: calc(100vw - 2rem); padding: .7rem .9rem; background: var(--blau); color: var(--weiss); border-radius: 24px;
+  box-shadow: 0 18px 50px rgba(0, 0, 70, .4); z-index: 5; animation: hoch .22s cubic-bezier(.2, .7, .2, 1); }
+#anzahl { margin: 0 .5rem 0 .4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#leiste button { display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .9rem; border-color: rgba(255, 255, 255, .35); background: transparent; color: var(--weiss); font-weight: 500; }
+#leiste button.st { padding-left: .35rem; border-color: transparent; background: rgba(255, 255, 255, .1); }
+#leiste button:hover { background: rgba(255, 255, 255, .26); color: var(--weiss); }
+#leiste .c { box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); }  /* sonst verschwindet das dunkelblaue „A“ auf der dunkelblauen Leiste */
+
+dialog { border: 0; border-radius: 24px; padding: 1.8rem; width: min(27rem, calc(100vw - 2rem)); color: var(--text); box-shadow: 0 30px 80px rgba(0, 0, 70, .35); }
+dialog[open] { animation: auf .22s cubic-bezier(.2, .7, .2, 1); }
+dialog::backdrop { background: rgba(0, 0, 70, .5); }
+dialog h2 { font-size: 1.3rem; }
+dialog p { margin: 0; }
+dialog label { display: block; margin-top: .9rem; color: var(--blau); font-size: .9rem; font-weight: 600; }
+dialog :is(input:not([type=checkbox]), select) { display: block; width: 100%; margin-top: .3rem; padding: .6rem .9rem; border: 1.5px solid var(--g300); border-radius: 15px; background: var(--g100);
+  font-size: 1rem; font-weight: 400; transition: border-color var(--weich), background-color var(--weich); }
+dialog :is(input:not([type=checkbox]), select):focus { border-color: var(--blau); background: var(--weiss); }
+input[type=checkbox] { width: 1.05rem; height: 1.05rem; margin: 0 .35rem 0 0; vertical-align: -.15rem; accent-color: var(--blau); }
+dialog fieldset { margin: 1rem 0 0; padding: .5rem .9rem .8rem; border: 1.5px solid var(--g300); border-radius: 15px; }
+dialog legend { padding: 0 .4rem; color: var(--blau); font-size: .9rem; font-weight: 600; }
+dialog fieldset label { display: inline-block; margin: 0 .9rem 0 0; color: var(--text); font-weight: 400; }
+dialog menu { display: flex; justify-content: flex-end; gap: .5rem; margin: 1.5rem 0 0; padding: 0; }
+
+/* Zeitstrahl: 34 Viertelstunden von 8:00 bis 16:30 Uhr */
+#tdlg { width: min(34rem, calc(100vw - 2rem)); scrollbar-gutter: stable both-edges; }
+#zeitL { margin-top: 1.1rem; }
+#zeitL > b { color: var(--blau); font-size: .9rem; font-weight: 600; }
+#zeitL p { font-size: .85rem; }
+#strahl, #skala { display: grid; grid-template-columns: repeat(34, 1fr); }
+#strahl { height: 2.8rem; margin-top: .6rem; border-radius: 10px; overflow: hidden; background: var(--g200); cursor: ew-resize; touch-action: none; user-select: none; }
+#strahl i { box-shadow: inset 1px 0 rgba(255, 255, 255, .6); }
+#strahl i:nth-child(4n+1) { box-shadow: inset 2px 0 var(--weiss); }
+#strahl .hat { background: #fbcccc; }
+#strahl .an { background: var(--rot); }
+#skala { margin-top: .2rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
+#skala span { grid-column: span 4; }
+#skala span:last-child { grid-column: span 2; }
+.vb { display: flex; gap: .8rem; }
+.vb label { flex: 1; margin-top: .6rem; }
+#zeitInfo { min-height: 2.9em; margin-top: .7rem; color: var(--blau); }
+
+@keyframes hoch { from { opacity: 0; translate: 0 10px; } }
+@keyframes auf { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <img id="logo" src="logo.png" alt="Finanz Informatik Solutions Plus" width="40" height="40" onerror="this.remove()">
+  <h1>Anwesenheitsliste <span>mit SNOW-Diensten</span></h1>
+  <span id="zeitraum" aria-live="polite"></span>
+  <nav aria-label="Zeitraum wählen">
+    <button id="zurueck" aria-label="Zeitraum zurück">‹</button>
+    <button id="heuteBtn">Heute</button>
+    <button id="vor" aria-label="Zeitraum vor">›</button>
+    <select id="ansicht" aria-label="Ansicht">
+      <option value="14">14 Tage</option>
+      <option value="28">4 Wochen</option>
+      <option value="jahr">Ganzes Jahr</option>
+    </select>
+  </nav>
+</header>
+
+<main>
+  <p id="demo" role="status" hidden>Die Demo startet, das dauert ein paar Sekunden …</p>
+  <p class="hinweis">Tage mit der Maus markieren (auch mehrere Tage und mehrere Personen auf einmal), dann unten den Status wählen.
+    Tastatur: Pfeiltasten bewegen, Umschalt + Pfeil markiert. Doppelklick auf einen SNOW-Dienst: ganz oder für eine bestimmte Uhrzeit an einen Kollegen abgeben.</p>
+  <div class="zeile">
+    <button id="wunsch">★ Wunschtag eintragen</button>
+    <button id="neu" class="prim">+ Mitarbeiter</button>
+  </div>
+  <div class="wrap"><table id="plan" aria-label="Anwesenheitsliste"></table></div>
+  <ul id="legende" aria-label="Legende"></ul>
+
+  <section class="karten">
+    <div>
+      <h2>SNOW-Konto</h2>
+      <table id="konto"></table>
+      <p><b>SNOW-Stunden:</b> geleistete Stunden <span id="seit"></span> bis heute. Geplante Dienste kommen erst dazu, wenn der Tag da ist.</p>
+      <p><b>Vorschau:</b> SNOW-Stunden bis heute plus die schon eingeteilten Dienste der nächsten 14 Tage. So viele Stunden hat jeder am Ende dieses Zeitraums, wenn der Plan so bleibt. Die Zahl ändert sich, sobald ein Dienst getauscht, abgegeben oder wegen Abwesenheit neu vergeben wird.</p>
+      <p><b>Saldo:</b> eigene Stunden minus fairer Anteil. Der faire Anteil ist die Summe aller bisher geleisteten SNOW-Stunden, gleichmäßig auf alle verteilt. Plus heißt mehr gemacht als der Anteil, Minus weniger. Wer gerade Dienst hatte, steht deutlich im Plus, alle anderen leicht im Minus. Über eine Runde gleicht sich das aus.</p>
+      <p><b>Weniger als 8 Stunden am Tag:</b> <span id="teilzeit"></span>Wer kürzer arbeitet, macht an seinem Diensttag nur seine Stunden. Den Rest des Tages (bei 6 Stunden also 2) übernimmt ein Kollege, der an der Reihe ist. Verrechnet wird das über das Konto: Die übernommenen Stunden zählen beim Kollegen mit, und der faire Anteil ist bei 6 Stunden drei Viertel des vollen Anteils.</p>
+      <form id="reset">
+        <label>Neu zählen ab <input name="ab" type="date" required></label>
+        <button>Konto und Verschiebungen nullen</button>
+      </form>
+    </div>
+    <div>
+      <h2>Verschobene Dienste und Wunschtage</h2>
+      <ul id="versch"></ul>
+    </div>
+  </section>
+  <section class="karten">
+    <div>
+      <h2>So werden die SNOW-Dienste verteilt</h2>
+      <ul class="erkl">
+        <li><b>Ein Dienst pro Arbeitstag.</b> Montag bis Freitag von 8:00 bis 16:30 Uhr, das sind 8 Stunden. Wochenenden und Feiertage bleiben frei.</li>
+        <li><b>Wer ist dran?</b> Den Dienst bekommt, wer gemessen an seinem Anteil bisher die wenigsten SNOW-Stunden hat. Schon geplante Dienste zählen dabei mit. Bei Gleichstand ist dran, wessen letzter Dienst am längsten zurückliegt.</li>
+        <li><b>Nur wer im Haus ist.</b> Wer an dem Tag Urlaub, eine Schulung, einen festen freien Tag oder einen anderen Eintrag außer „Dienst“ hat, wird übersprungen und ist am nächsten möglichen Tag wieder vorn.</li>
+        <li><b>Vier Wochen im Voraus.</b> Die Dienste stehen immer für die nächsten vier Wochen fest. Ein zugeteilter Tag bleibt, außer jemand fällt aus, tauscht oder wünscht sich den Tag.</li>
+        <li><b>Fällt jemand aus,</b> übernimmt der abgesprochene Kollege oder der Nächste in der Reihe. Die Stunden zählen bei dem, der den Dienst wirklich macht. Wer ausgefallen ist, hat dadurch weniger Stunden und kommt entsprechend früher wieder dran.</li>
+        <li><b>Tausch und Wunschtag.</b> Dienste lassen sich unter Kollegen tauschen. Kommt am Diensttag ein Termin dazwischen, kann ein Kollege auch nur eine bestimmte Zeit übernehmen, zum Beispiel 12:15 bis 15:30 Uhr. Die Uhrzeiten stehen dann bei beiden in der Liste, die Stunden zählen bei dem, der sie macht. Wer an einem bestimmten Tag Dienst machen möchte, trägt über der Tabelle einen Wunschtag ein. Er zählt wie jeder andere Dienst, dafür gibt es später einen zugeteilten Tag weniger.</li>
+        <li><b>Weniger als 8 Stunden am Tag.</b> Wer zum Beispiel 6 Stunden arbeitet, macht an seinem Diensttag 6 Stunden SNOW-Dienst. Die restlichen 2 Stunden übernimmt der Nächste in der Reihe und bekommt sie gutgeschrieben.</li>
+      </ul>
+      <h3>Warum das fair ist</h3>
+      <ul class="erkl">
+        <li><b>Eine Regel für alle.</b> Niemand teilt von Hand zu, es gibt weder Los noch Bevorzugung. Bei gleicher Ausgangslage kommt immer dasselbe Ergebnis heraus.</li>
+        <li><b>Gezählt werden Stunden, nicht Tage.</b> Auf Dauer macht jeder gleich viele SNOW-Stunden. Nur wer weniger als 8 Stunden am Tag arbeitet, macht entsprechend weniger, bei 6 Stunden also drei Viertel.</li>
+        <li><b>Abwesenheit verschiebt nur.</b> Urlaub, Krankheit oder ein fester freier Tag ersparen keinen Dienst und kosten auch keinen zusätzlichen. Der Dienst wird nachgeholt, sobald man wieder dran ist.</li>
+        <li><b>Alles ist sichtbar.</b> Das SNOW-Konto und jede Änderung an einem Dienst stehen hier für alle offen.</li>
+        <li><b>Zwischenstände schwanken.</b> Eine Runde dauert so viele Arbeitstage, wie Kollegen SNOW-Dienst machen. Solange sie läuft, ist ein Dienst Unterschied normal.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<div id="leiste" role="toolbar" aria-label="Status für die Markierung setzen" hidden></div>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+  <form method="dialog" id="form">
+    <h2 id="dlgT"></h2>
+    <label>Name <input name="name" required maxlength="80"></label>
+    <label>Vorname <input name="vorname" maxlength="80"></label>
+    <label>Arbeitsstunden pro Tag <input name="stunden" type="number" min="0.5" max="24" step="0.1" value="8" required></label>
+    <label>E-Mail (Firmenadresse, freiwillig) <input name="email" type="email" maxlength="200" autocomplete="off"></label>
+    <p id="mailInfo"></p>
+    <label>Handynummer (freiwillig) <input name="handy" type="tel" maxlength="40" pattern="[0-9 +\(\)\/\-]*" title="Ziffern, Leerzeichen und + ( ) / -" autocomplete="off"></label>
+    <fieldset>
+      <legend>Feste freie Wochentage</legend>
+      <label><input type="checkbox" name="frei" value="0"> Mo</label>
+      <label><input type="checkbox" name="frei" value="1"> Di</label>
+      <label><input type="checkbox" name="frei" value="2"> Mi</label>
+      <label><input type="checkbox" name="frei" value="3"> Do</label>
+      <label><input type="checkbox" name="frei" value="4"> Fr</label>
+    </fieldset>
+    <label id="wegL"><input type="checkbox" name="weg"> ausgeschieden (Zeile aus dem Plan nehmen)</label>
+    <menu>
+      <button value="abbrechen" formnovalidate>Abbrechen</button>
+      <button value="ok" class="prim">Speichern</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="wdlg" aria-labelledby="wdlgT">
+  <form method="dialog" id="wform">
+    <h2 id="wdlgT">Wunschtag für den SNOW-Dienst</h2>
+    <p>Wer an einem bestimmten Tag den SNOW-Dienst machen möchte, trägt ihn hier ein. Der Tag zählt wie jeder andere Dienst. Wer dort bisher eingeteilt war, gibt den Dienst ab und ist dafür als Nächstes wieder dran.</p>
+    <label>Wer möchte den Dienst? <select name="wer" required></select></label>
+    <label>An welchem Tag? <input name="tag" type="date" required></label>
+    <p id="wTag" aria-live="polite"></p>
+    <menu>
+      <button value="abbrechen" formnovalidate>Abbrechen</button>
+      <button value="ok" class="prim">Wunsch eintragen</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="tdlg" aria-labelledby="tdlgT">
+  <form method="dialog" id="tform">
+    <h2 id="tdlgT"></h2>
+    <p id="tText"></p>
+    <label>Grund <input name="grund" required pattern=".*\S.*" maxlength="200"></label>
+    <label>Wer übernimmt den Dienst? <select name="ersatz"></select></label>
+    <div id="zeitL" role="group" aria-labelledby="zeitT">
+      <b id="zeitT">Welche Zeit übernimmt der Kollege?</b>
+      <p>Mit der Maus über den Balken ziehen oder Von und Bis wählen, in Schritten von 15 Minuten. Rot übernimmt der Kollege, Hellrot bleibt.</p>
+      <div id="strahl" aria-hidden="true"></div>
+      <div id="skala" aria-hidden="true"></div>
+      <div class="vb"><label>Von <select name="von"></select></label><label>Bis <select name="bis"></select></label></div>
+      <p id="zeitInfo" aria-live="polite"></p>
+    </div>
+    <label id="gegenL">Im Gegenzug dessen Dienst übernehmen am (freiwillig) <input name="gegen" type="date"></label>
+    <menu>
+      <button value="abbrechen" formnovalidate>Abbrechen</button>
+      <button value="ok" class="prim">Speichern</button>
+    </menu>
+  </form>
+</dialog>
+
+<script>
+const STATUS = { dienst: ["D", "Dienst"], abwesend: ["A", "Abwesend"], urlaub: ["U", "Urlaub"], krank: ["K", "Krank"],
+  frei: ["F", "Frei"], wunschfrei: ["FW", "Frei auf Wunsch"], termin: ["PT", "Privater Termin"],
+  schulung: ["S", "Schulung"], ganztagstermin: ["GT", "Ganztägiger Termin"], gleitzeit: ["GZ", "Gleitzeit"] };
+const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const $ = id => document.getElementById(id);
+const plan = $("plan"), leiste = $("leiste"), dlg = $("dlg"), form = $("form"), tdlg = $("tdlg"), tform = $("tform");
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const plus = (s, n) => { const d = new Date(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const de = s => { const [j, m, t] = s.split("-"); return `${+t}.${+m}.${j}`; };
+const zahl = n => n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
+const T0 = 480, T1 = 990;  // der SNOW-Dienst geht von 8:00 bis 16:30 Uhr, gerechnet in Minuten seit Mitternacht
+const uhr = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+const spanne = (zeiten, mitte) => zeiten.map(([a, b]) => uhr(a) + mitte + uhr(b));
+const heute = () => new Date().toLocaleDateString("sv");  // JJJJ-MM-TT in Ortszeit
+
+let von = heute(), tage = 14, modus = "14", Z = null, anker = null, ende = null, zieht = false;
+const nachName = (a, b) => a.name.localeCompare(b.name, "de") || a.vorname.localeCompare(b.vorname, "de");
+
+// ---- Demo ohne Server (GitHub Pages oder ?demo): derselbe Python-Code läuft per Pyodide im Browser, Daten nur im Arbeitsspeicher ----
+const DEMO = location.hostname.endsWith(".github.io") || new URLSearchParams(location.search).has("demo");
+const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.0/full/";
+const demo = DEMO && (async () => {
+  $("demo").hidden = false;
+  await new Promise((ok, fehler) => document.head.append(Object.assign(document.createElement("script"), { src: PYODIDE + "pyodide.js", onload: ok, onerror: fehler })));
+  const py = await loadPyodide({ indexURL: PYODIDE });
+  await py.loadPackage("sqlite3");
+  for (const datei of ["dienstplan.py", "demo.py"]) py.FS.writeFile(datei, await (await fetch(datei)).text());
+  const anfrage = py.pyimport("demo").anfrage;
+  $("demo").textContent = "Demo mit erfundenen Namen. Alles läuft nur in diesem Browser, es wird nichts gespeichert und nichts verschickt. Nach dem Neuladen der Seite ist der Ausgangsstand zurück.";
+  return anfrage;
+})().catch(f => { $("demo").textContent = "Die Demo konnte nicht starten. Bitte die Seite neu laden."; throw f; });
+
+async function netz(pfad, opt = {}) {
+  if (!DEMO) return fetch(pfad, opt);
+  const [code, daten] = JSON.parse((await demo)(pfad, opt.body || "null"));
+  return new Response(JSON.stringify(daten), { status: code });
+}
+
+async function laden() {
+  const r = await netz(`/api/zustand?von=${von}&bis=${plus(von, tage - 1)}`);
+  if (!r.ok) return alert("Die Anwesenheitsliste konnte nicht geladen werden.");
+  Z = await r.json();
+  // Alles Weitere (Zeichnen, Markieren, Speichern) arbeitet auf dieser sortierten, gefilterten Liste.
+  Z.mitarbeiter.sort(nachName);
+  Z.konto.sort(nachName);
+  anker = ende = null;
+  zeichnen();
+}
+
+async function senden(pfad, daten) {
+  const r = await netz(pfad, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) });
+  if (!r.ok && r.status !== 409) alert((await r.json().catch(() => ({}))).fehler || "Speichern fehlgeschlagen.");
+  return r;
+}
+
+function zeichnen() {
+  const daten = Array.from({ length: tage }, (_, i) => plus(von, i));
+  const wt = daten.map(d => new Date(d).getUTCDay());
+  const frei = daten.map((d, c) => wt[c] === 0 || wt[c] === 6 || Z.feiertage.includes(d));
+  const ein = new Map(Z.eintraege.map(([m, d, s]) => [m + "|" + d, s]));
+  const tic = new Map(Z.tickets.map(t => [t[1] + "|" + t[0], t]));
+  const summe = {};
+  Z.tickets.forEach(([d, , h]) => summe[d] = (summe[d] || 0) + h);
+  const planEnde = plus(Z.heute, Z.vorlauf);
+  $("zeitraum").textContent = `${de(von)} bis ${de(daten[tage - 1])}`;
+
+  let h = "<thead><tr><th class=name scope=col>Mitarbeiter</th>";
+  daten.forEach((d, c) => {
+    const offen = !frei[c] && Z.konto.length && d >= Z.heute && d < planEnde && (summe[d] || 0) < 8;
+    h += `<th scope=col class="${frei[c] ? "we" : ""} ${d === Z.heute ? "heute" : ""} ${wt[c] === 1 ? "mo" : ""}"`
+      + `${Z.feiertage.includes(d) ? " title=Feiertag" : ""}><small>${WT[wt[c]]}</small><b>${+d.slice(8)}.${+d.slice(5, 7)}.</b>`
+      + `${offen ? `<span class=warn title="SNOW-Dienst nicht voll besetzt">⚠ ${zahl(summe[d] || 0)}/8 h</span>` : ""}</th>`;
+  });
+  h += "</tr></thead><tbody>";
+  Z.mitarbeiter.forEach((m, r) => {
+    h += `<tr><th class=name scope=row><div class=n><button data-edit=${m.id} title="Bearbeiten">${esc(m.name)}${m.vorname ? ", " + esc(m.vorname) : ""}</button>`
+      + `<small>${zahl(m.stunden)} h</small></div></th>`;
+    daten.forEach((d, c) => {
+      const s = ein.get(m.id + "|" + d), [, , t, zt] = tic.get(m.id + "|" + d) || [];
+      const fest = !s && m.frei_tage.includes(String((wt[c] + 6) % 7));
+      const chip = s ? `<span class="c s-${s}">${STATUS[s][0]}</span>` : fest ? '<span class="c fest">–</span>' : "";
+      const pille = !t ? "" : zt ? `<span class="t zt">SNOW<br>${spanne(zt, "–").join("<br>")}</span>`
+        : `<span class=t>SNOW${t < 8 ? " " + zahl(t) + " h" : ""}</span>`;
+      const text = chip || t ? `<div class=f>${chip}${pille}</div>` : "";
+      const label = `${m.name} ${m.vorname}, ${WT[wt[c]]} ${de(d)}: ${s ? STATUS[s][1] : fest ? "fester freier Tag" : "kein Eintrag"}`
+        + (t ? `, SNOW-Dienst ${zt ? spanne(zt, " bis ").join(" und ") + " Uhr" : zahl(t) + " Stunden"}` : "");
+      h += `<td class="z ${frei[c] ? "we" : ""} ${wt[c] === 1 ? "mo" : ""}" data-r=${r} data-c=${c}`
+        + ` tabindex=${r + c ? -1 : 0} aria-label="${esc(label)}">${text}</td>`;
+    });
+    h += "</tr>";
+  });
+  if (!Z.mitarbeiter.length) h += `<tr><td class=leer colspan=${tage + 1}>Noch niemand macht SNOW-Dienst. Mit „+ Mitarbeiter“ eine Zeile anlegen.</td></tr>`;
+  plan.innerHTML = h + "</tbody>";
+
+  $("konto").innerHTML = Z.konto.length
+    ? `<tr><th scope=col>Name</th><th scope=col>SNOW-Stunden</th><th scope=col>Saldo</th><th scope=col>Vorschau bis ${de(Z.vorschau_bis)}</th></tr>` + Z.konto.map(k =>
+        `<tr><td>${esc(k.name)}${k.vorname ? ", " + esc(k.vorname) : ""}</td><td>${zahl(k.stunden)} h</td>`
+        + `<td class="${k.saldo < 0 ? "minus" : ""}">${k.saldo > 0 ? "+" : ""}${zahl(k.saldo)} h</td><td>${zahl(k.in14)} h</td></tr>`).join("")
+    : "<tr><td>Noch niemand macht SNOW-Dienst.</td></tr>";
+  $("seit").textContent = Z.stichtag ? "seit dem " + de(Z.stichtag) : "seit Beginn";
+  const kurz = Z.mitarbeiter.filter(m => m.stunden < 8).map(m => `${m.vorname} ${m.name} (${zahl(m.stunden)} h)`.trim());
+  $("teilzeit").textContent = kurz.length ? `Das betrifft derzeit ${kurz.join(", ")}. ` : "";
+  $("versch").innerHTML = Z.verschiebungen.map(v =>
+    `<li><span><b>${de(v.datum)}</b> ${esc(v.name)}${v.vorname ? ", " + esc(v.vorname) : ""}: ${esc(v.grund)}</span>`
+    + `<button data-weg=${v.id} title="Meldung löschen und die Dienste wieder wie vorher einteilen">Zurücknehmen</button></li>`).join("")
+    || "<li>Bisher keine.</li>";
+  markieren();
+}
+
+// ---- Markieren: Rechteck zwischen anker und ende ----
+const zelle = (r, c) => plan.tBodies[0].rows[r].cells[c + 1];
+const ort = z => [+z.dataset.r, +z.dataset.c];
+const bereich = () => [Math.min(anker[0], ende[0]), Math.max(anker[0], ende[0]), Math.min(anker[1], ende[1]), Math.max(anker[1], ende[1])];
+
+function markieren() {
+  plan.querySelectorAll("td.sel").forEach(z => z.classList.remove("sel"));
+  leiste.hidden = !anker;
+  if (!anker) return;
+  const [r0, r1, c0, c1] = bereich();
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) zelle(r, c).classList.add("sel");
+  const p = r1 - r0 + 1, t = c1 - c0 + 1;
+  $("anzahl").textContent = `${t} ${t > 1 ? "Tage" : "Tag"}${p > 1 ? `, ${p} Personen` : ""}:`;
+  $("tausch").hidden = !einDienst();
+}
+// Genau eine Zelle mit SNOW-Dienst markiert? Dann [Mitarbeiter, Datum].
+function einDienst() {
+  const [r0, r1, c0, c1] = bereich(), m = Z.mitarbeiter[r0], d = plus(von, c0);
+  return r0 === r1 && c0 === c1 && Z.tickets.some(([td, tm]) => td === d && tm === m.id) ? [m, d] : null;
+}
+
+plan.addEventListener("pointerdown", e => {
+  const z = e.target.closest("td.z");
+  if (!z || e.button) return;
+  ende = ort(z);
+  if (!e.shiftKey || !anker) anker = ende;
+  zieht = true;
+  markieren();
+});
+plan.addEventListener("pointerover", e => {
+  const z = zieht && e.target.closest("td.z");
+  if (z) { ende = ort(z); markieren(); }
+});
+addEventListener("pointerup", () => zieht = false);
+plan.addEventListener("focusin", e => {
+  const z = e.target.closest("td.z");
+  if (z && !anker) { anker = ende = ort(z); markieren(); }
+});
+plan.addEventListener("keydown", e => {
+  const z = e.target.closest("td.z");
+  const schritt = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  if (!z || !schritt) return;
+  e.preventDefault();
+  const [r, c] = ende || ort(z);
+  ende = [Math.max(0, Math.min(Z.mitarbeiter.length - 1, r + schritt[0])), Math.max(0, Math.min(tage - 1, c + schritt[1]))];
+  if (!e.shiftKey || !anker) anker = ende;
+  markieren();
+  zelle(...ende).focus();
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && anker && !dlg.open) { anker = ende = null; markieren(); } });
+
+leiste.innerHTML = "<span id=anzahl aria-live=polite></span>"
+  + Object.entries(STATUS).map(([k, [kz, name]]) => `<button data-s="${k}" class=st><span class="c s-${k}">${kz}</span>${name}</button>`).join("")
+  + '<button id=tausch>⇄ SNOW-Dienst ganz oder zeitweise abgeben</button><button data-s="">Eintrag löschen</button><button id=abbr>Abbrechen</button>';
+$("legende").innerHTML = Object.entries(STATUS).map(([k, [kz, name]]) => `<li><span class="c s-${k}">${kz}</span>${name}</li>`).join("")
+  + '<li><span class="c fest">–</span>Fester freier Tag</li><li><span class=t>SNOW</span>SNOW-Dienst (ServiceNow), 8:00 bis 16:30 Uhr. Teilen sich Kollegen den Tag, stehen die Uhrzeiten dabei.</li>';
+leiste.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id === "abbr") { anker = ende = null; markieren(); }
+  else if (b.id === "tausch") abgeben();
+  else setzen(b.dataset.s);
+});
+plan.addEventListener("dblclick", () => { if (anker && einDienst()) abgeben(); });
+
+// Ganzen SNOW-Dienst oder eine bestimmte Uhrzeit an einen Kollegen geben
+function abgeben() {
+  const [m, d] = einDienst(), t = Z.tickets.find(([td, tm]) => td === d && tm === m.id);
+  dienstDialog(`${m.name}${m.vorname ? ", " + m.vorname : ""} gibt den SNOW-Dienst am ${de(d)} an einen Kollegen ab, ganz oder für eine bestimmte Uhrzeit.`
+    + " Wer den ganzen Dienst abgibt und dafür im Gegenzug den Dienst des Kollegen übernimmt, trägt unten das Datum ein.", true, [m.id],
+    async (grund, ersatz, gegen, ab, bis) => { if ((await senden("/api/tausch", { ma_id: m.id, datum: d, grund, ersatz, gegen, von: ab, bis })).ok) laden(); },
+    { wer: m.name, h: t[2], hat: t[3] });
+}
+
+// ---- Zeitstrahl im Abgabe-Dialog: eine Zelle je Viertelstunde ----
+const strahl = $("strahl"), VIERTEL = (T1 - T0) / 15;
+let geber = null, zugStart = null;  // geber: wer abgibt, mit seinen Stunden und Zeitspannen
+strahl.innerHTML = "<i></i>".repeat(VIERTEL);
+$("skala").innerHTML = Array.from({ length: 9 }, (_, i) => `<span>${8 + i}</span>`).join("");
+const uhrzeiten = (a, b) => Array.from({ length: (b - a) / 15 + 1 }, (_, i) => `<option value=${a + i * 15}>${uhr(a + i * 15)} Uhr</option>`).join("");
+tform.elements.von.innerHTML = uhrzeiten(T0, T1 - 15);
+tform.elements.bis.innerHTML = uhrzeiten(T0 + 15, T1);
+
+// Setzt die Auswahl (Minuten), färbt den Balken und sagt in Worten, wer danach welche Zeit hat
+function zeit(a, b) {
+  const f = tform.elements, { wer, h, hat, fest } = geber;
+  f.von.value = a; f.bis.value = b;
+  [...strahl.children].forEach((z, i) => {
+    const x = T0 + i * 15;
+    z.className = !hat.some(([p, q]) => x >= p && x < q) ? "" : x >= a && x < b ? "an" : "hat";
+  });
+  const nimmt = hat.map(([p, q]) => [Math.max(p, a), Math.min(q, b)]).filter(([x, y]) => x < y);
+  const bleibt = hat.flatMap(([p, q]) => [[p, Math.min(q, a)], [Math.max(p, b), q]]).filter(([x, y]) => x < y);
+  const dauer = nimmt.reduce((s, [x, y]) => s + y - x, 0) / 60;
+  const fehler = !nimmt.length ? `In dieser Zeit hat ${wer} keinen SNOW-Dienst.`
+    : bleibt.length && dauer >= h ? `Für ${wer} bliebe dann nichts mehr übrig. Bitte den ganzen Dienst wählen.` : "";
+  f.bis.setCustomValidity(fehler);
+  if (($("gegenL").hidden = bleibt.length > 0)) f.gegen.value = "";  // Gegendienst nur beim ganzen Dienst
+  $("zeitInfo").textContent = fehler || (!bleibt.length ? `Der Kollege übernimmt den ganzen Dienst von ${wer}.`
+    : `Der Kollege übernimmt ${spanne(nimmt, " bis ").join(" und ")} Uhr, das sind ${zahl(dauer)} ${dauer === 1 ? "Stunde" : "Stunden"}. `
+      + `Bei ${wer} ${fest ? `bleibt ${spanne(bleibt, " bis ").join(" und ")} Uhr` : `bleiben ${zahl(h - dauer)} Stunden`}.`);
+}
+const viertel = e => {
+  const r = strahl.getBoundingClientRect();
+  return Math.max(0, Math.min(VIERTEL - 1, Math.floor((e.clientX - r.left) / r.width * VIERTEL)));
+};
+strahl.onpointerdown = e => { zugStart = viertel(e); strahl.setPointerCapture(e.pointerId); strahl.onpointermove(e); };
+strahl.onpointermove = e => {
+  if (zugStart === null) return;
+  const i = viertel(e);
+  zeit(T0 + Math.min(zugStart, i) * 15, T0 + (Math.max(zugStart, i) + 1) * 15);
+};
+strahl.onpointerup = strahl.onpointercancel = () => zugStart = null;
+// Von und Bis schieben sich gegenseitig, damit das Ende immer nach dem Anfang liegt
+tform.elements.von.onchange = e => zeit(+e.target.value, Math.max(+tform.elements.bis.value, +e.target.value + 15));
+tform.elements.bis.onchange = e => zeit(Math.min(+tform.elements.von.value, +e.target.value - 15), +e.target.value);
+
+// Fragt Grund und Kollegen ab. tausch: Kollege ist Pflicht; sonst darf die Fairness-Regel neu vergeben.
+function dienstDialog(text, tausch, ohne, dann, dienst = null) {
+  const f = tform.elements;
+  tform.reset();
+  tdlg.returnValue = "";
+  $("tdlgT").textContent = tausch ? "SNOW-Dienst ganz oder zeitweise abgeben" : "SNOW-Dienst abgeben";
+  $("tText").textContent = text;
+  $("gegenL").hidden = $("zeitL").hidden = f.von.disabled = f.bis.disabled = !tausch;
+  if (tausch) {  // Vorgabe: alles, was der Abgebende an dem Tag hat. Ohne bekannte Uhrzeiten gilt der ganze Tag.
+    geber = { ...dienst, fest: !!dienst.hat || dienst.h >= 8, hat: dienst.hat || [[T0, T1]] };
+    zeit(geber.hat[0][0], geber.hat.at(-1)[1]);
+  }
+  f.ersatz.required = tausch;
+  f.ersatz.innerHTML = `<option value="">${tausch ? "Bitte wählen" : "Noch offen: automatisch neu vergeben"}</option>`
+    + Z.konto.filter(k => !ohne.includes(k.id)).map(k => `<option value=${k.id}>${esc(k.name)}${k.vorname ? ", " + esc(k.vorname) : ""}</option>`).join("");
+  tdlg.onclose = () => { if (tdlg.returnValue === "ok") dann(f.grund.value, +f.ersatz.value || null, f.gegen.value || null,
+    ...(tausch ? [uhr(+f.von.value), uhr(+f.bis.value)] : [])); };
+  tdlg.showModal();
+}
+
+async function setzen(status, grund = "", ersatz = null) {
+  const [r0, r1, c0, c1] = bereich();
+  const ma_ids = Z.mitarbeiter.slice(r0, r1 + 1).map(m => m.id);
+  const r = await senden("/api/eintrag", {
+    ma_ids, daten: Array.from({ length: c1 - c0 + 1 }, (_, i) => plus(von, c0 + i)), status, grund, ersatz });
+  if (r.status === 409) {  // dort ist SNOW-Dienst eingeteilt: ohne Grund wird nichts gespeichert
+    const { grund_noetig } = await r.json();
+    return dienstDialog(`Am ${grund_noetig.map(de).join(", ")} ist SNOW-Dienst eingeteilt. Ist der Dienst schon mit einem Kollegen`
+      + " abgesprochen, diesen auswählen. Sonst wird er nach der Fairness-Regel neu vergeben und später nachgeholt.",
+      false, ma_ids, (g, e) => setzen(status, g, e));
+  }
+  if (r.ok) laden();
+}
+
+// ---- Mitarbeiter anlegen / bearbeiten ----
+function bearbeiten(m) {
+  form.reset();
+  dlg.returnValue = "";
+  form.dataset.id = m ? m.id : "";
+  $("dlgT").textContent = m ? "Mitarbeiter bearbeiten" : "Neuer Mitarbeiter";
+  $("wegL").hidden = !m;
+  $("mailInfo").textContent = Z.mail ? "An diese Adresse geht bei jedem neuen, geänderten oder entfallenen SNOW-Dienst eine E-Mail mit Kalendereintrag."
+    : "Der E-Mail-Versand ist noch nicht eingerichtet. Die Adresse wird gespeichert, verschickt wird noch nichts.";
+  const f = form.elements;
+  if (m) {
+    f.name.value = m.name; f.vorname.value = m.vorname; f.stunden.value = m.stunden; f.email.value = m.email; f.handy.value = m.handy;
+    [...f.frei].forEach(b => b.checked = m.frei_tage.includes(b.value));
+  }
+  dlg.showModal();
+}
+$("neu").onclick = () => bearbeiten(null);
+
+// ---- Konto und Verschiebungen nullen ----
+$("reset").elements.ab.value = plus(heute(), (8 - new Date(heute()).getUTCDay()) % 7);  // kommender Montag, montags heute
+$("reset").onsubmit = async e => {
+  e.preventDefault();
+  const ab = e.target.elements.ab.value;
+  if (!confirm(`SNOW-Konto und verschobene Dienste auf null setzen? Gezählt wird dann ab dem ${de(ab)}. Die eingeteilten Dienste bleiben, wie sie sind.`)) return;
+  if ((await senden("/api/reset", { ab })).ok) laden();
+};
+
+// ---- Wunschtag ----
+$("wunsch").onclick = () => {
+  const f = $("wform").elements;
+  $("wform").reset();
+  $("wdlg").returnValue = $("wTag").textContent = "";
+  f.wer.innerHTML = '<option value="">Bitte wählen</option>'
+    + Z.mitarbeiter.map(m => `<option value=${m.id}>${esc(m.name)}${m.vorname ? ", " + esc(m.vorname) : ""}</option>`).join("");
+  f.tag.min = Z.heute;
+  $("wdlg").showModal();
+};
+$("wform").elements.tag.oninput = e => $("wTag").textContent = e.target.value
+  ? new Date(e.target.value).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+$("wdlg").onclose = async () => {
+  const f = $("wform").elements;
+  if ($("wdlg").returnValue === "ok" && (await senden("/api/wunsch", { ma_id: +f.wer.value, datum: f.tag.value })).ok) laden();
+};
+
+// ---- Änderung zurücknehmen ----
+$("versch").onclick = async e => {
+  const b = e.target.closest("[data-weg]");
+  if (!b || !confirm("Diese Änderung zurücknehmen? Die Meldung wird gelöscht und die Dienste der betroffenen Tage stehen wieder wie vorher.")) return;
+  if ((await senden("/api/rueckgaengig", { id: +b.dataset.weg })).ok) laden();
+};
+plan.addEventListener("click", e => {
+  const b = e.target.closest("[data-edit]");
+  if (b) bearbeiten(Z.mitarbeiter.find(m => m.id === +b.dataset.edit));
+});
+dlg.addEventListener("close", async () => {
+  if (dlg.returnValue !== "ok") return;
+  const f = form.elements;
+  if (f.weg.checked && !confirm(`${f.name.value} wirklich als ausgeschieden markieren? Die Zeile verschwindet aus dem Plan.`)) return;
+  const r = await senden("/api/mitarbeiter", { id: +form.dataset.id || null, name: f.name.value, vorname: f.vorname.value,
+    stunden: f.stunden.value, ticket: true, aktiv: !f.weg.checked, email: f.email.value, handy: f.handy.value,
+    frei_tage: [...f.frei].filter(b => b.checked).map(b => b.value).join("") });
+  if (r.ok) laden();
+});
+
+// ---- Zeitraum ----
+function zeige(m, start) {
+  modus = m; von = start;
+  if (m === "jahr") {
+    const j = +von.slice(0, 4);
+    von = j + "-01-01";
+    tage = (Date.UTC(j + 1, 0, 1) - Date.UTC(j, 0, 1)) / 864e5;
+  } else tage = +m;
+  laden();
+}
+const jahrPlus = n => (+von.slice(0, 4) + n) + "-01-01";
+$("ansicht").onchange = e => zeige(e.target.value, von);
+$("zurueck").onclick = () => zeige(modus, modus === "jahr" ? jahrPlus(-1) : plus(von, -tage));
+$("vor").onclick = () => zeige(modus, modus === "jahr" ? jahrPlus(1) : plus(von, tage));
+$("heuteBtn").onclick = () => zeige(modus, heute());
+
+laden();
+// Änderungen der Kollegen nachladen, aber nicht mitten in einer Markierung
+setInterval(() => anker || dlg.open || tdlg.open || $("wdlg").open || laden().catch(() => {}), 30000);
+</script>
+</body>
+</html>
