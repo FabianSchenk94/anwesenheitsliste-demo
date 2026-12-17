@@ -327,8 +327,12 @@ const demo = DEMO && (async () => {
   const py = await loadPyodide({ indexURL: PYODIDE });
   await py.loadPackage("sqlite3");
   for (const datei of ["dienstplan.py", "demo.py"]) py.FS.writeFile(datei, await (await fetch(datei)).text());
+  // Echte Namen kommen nur über den Link nach dem # (#namen=…): Der Browser schickt diesen Teil nie an den Server, im öffentlichen Repo stehen sie nicht.
+  const namen = new URLSearchParams(location.hash.slice(1)).get("namen");
+  if (namen) py.FS.writeFile("namen.json", new TextDecoder().decode(Uint8Array.from(atob(namen.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))));
   const anfrage = py.pyimport("demo").anfrage;
-  $("demo").textContent = "Demo mit erfundenen Namen. Alles läuft nur in diesem Browser, es wird nichts gespeichert und nichts verschickt. Nach dem Neuladen der Seite ist der Ausgangsstand zurück.";
+  $("demo").textContent = (namen ? "Demo mit den Namen aus dem Link. Dienste, Urlaub und Abgaben sind Beispiele." : "Demo mit erfundenen Namen.")
+    + " Alles läuft nur in diesem Browser, es wird nichts gespeichert und nichts verschickt. Nach dem Neuladen der Seite ist der Ausgangsstand zurück.";
   return anfrage;
 })().catch(f => { $("demo").textContent = "Die Demo konnte nicht starten. Bitte die Seite neu laden."; throw f; });
 

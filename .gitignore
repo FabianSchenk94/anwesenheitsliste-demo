@@ -3,3 +3,4 @@ dienstplan.db*
 __pycache__/
 # Firmenlogo: nur lokal, ohne Freigabe der Firma nicht öffentlich
 logo.png
+.DS_Store
